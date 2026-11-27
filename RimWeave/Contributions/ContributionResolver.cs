@@ -29,7 +29,7 @@ public static class ContributionResolver
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(identity);
 
-        return ResolveWhere(candidates, readMetadata, metadata => metadata.Identity == identity);
+        return ResolveWhere(candidates, readMetadata, (_, metadata) => metadata.Identity == identity);
     }
 
     /// <summary>Finds explicit exclusive claimants without treating ordinary observers as owners.</summary>
@@ -51,12 +51,12 @@ public static class ContributionResolver
         ArgumentNullException.ThrowIfNull(candidates);
         ContributionMetadata.ValidateResponsibility(responsibility);
 
-        return ResolveWhere(candidates, readMetadata, metadata => metadata.ExclusiveResponsibility == responsibility);
+        return ResolveWhere(candidates, readMetadata, (_, metadata) => metadata.ExclusiveResponsibility == responsibility);
     }
 
-    private static ContributionLookupResult<T> ResolveWhere<T>(
+    internal static ContributionLookupResult<T> ResolveWhere<T>(
         IEnumerable<T> candidates, Func<T, ContributionMetadata> readMetadata,
-        Func<ContributionMetadata, bool> matchesQuery) where T : class, IContribution
+        Func<T, ContributionMetadata, bool> matchesQuery) where T : class, IContribution
     {
         var seen = new HashSet<T>(ReferenceEqualityComparer.Instance);
         var matches = new List<T>();
@@ -67,7 +67,7 @@ public static class ContributionResolver
             var metadata = ReadMetadata(candidate, readMetadata);
             if (metadata.LoadError is not null)
                 invalidCandidates.Add(candidate);
-            else if (matchesQuery(metadata))
+            else if (matchesQuery(candidate, metadata))
                 matches.Add(candidate);
         }
 
