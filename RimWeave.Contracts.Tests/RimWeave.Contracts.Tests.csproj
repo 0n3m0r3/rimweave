@@ -18,10 +18,12 @@
     <Compile Include="../RimWeave/Contributions/*.cs" Link="Production/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Locks/*.cs" Link="Production/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Properties/*.cs" Link="Production/Properties/%(Filename)%(Extension)" />
+    <Compile Include="../RimWeave/Willingness/*.cs" Link="Production/Willingness/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Logging/LogMessageFormatter.cs" Link="Production/LogMessageFormatter.cs" />
     <Compile Include="../RimWeave.Tests/Contributions/*.cs" Link="Tests/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Locks/*.cs" Link="Tests/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Properties/*.cs" Link="Tests/Properties/%(Filename)%(Extension)" />
+    <Compile Include="../RimWeave.Tests/Willingness/*.cs" Link="Tests/Willingness/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Logging/LogMessageFormatterTests.cs" Link="Tests/LogMessageFormatterTests.cs" />
   </ItemGroup>
 </Project>
