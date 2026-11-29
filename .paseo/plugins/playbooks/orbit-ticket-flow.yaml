@@ -25,23 +25,14 @@ steps:
     inputs: [ticket]
     role:
       name: revue_independante
-      prompt: "Revue stricte en lecture seule des changements pour {{ inputs.ticket }} : bugs, régressions, sécurité, cas limites et couverture de tests. Ne modifie aucun fichier."
-
-  - id: approval_gate
-    needs: [review]
-    title: "Validation avant commit et PR"
-    description: "Vérifie le résumé des tests et la contre-revue avant d'autoriser le commit, la PR GitHub et la mise à jour Orbit."
-    gate:
-      question: "Approuver le commit, la PR GitHub et la mise à jour Orbit ?"
-      choices:
-        approve: ~
-        reject: { comment: required }
+      prompt: "Revue stricte en lecture seule des changements pour {{ inputs.ticket }} : bugs, régressions, sécurité, cas limites et couverture de tests. Ne modifie aucun fichier. Retourne approved si les tests passent sans constat Bloquant ni Majeur, sinon changes_requested."
+    outcomes: [approved, changes_requested]
     on:
-      reject: { goto: implement, max_loops: 3 }
+      changes_requested: { goto: implement, max_loops: 3 }
 
   - id: finalize
-    needs: [approval_gate]
+    needs: [review]
     inputs: [ticket]
     role:
       name: orchestrateur
-      prompt: "Crée un commit propre, pousse la branche, ouvre la PR via gh pr create et résume le lien PR ainsi que l'état du ticket Orbit {{ inputs.ticket }}."
+      prompt: "Crée un commit propre, pousse la branche, ouvre la PR via gh pr create (sans jamais merger dans main) et mets à jour le ticket Orbit {{ inputs.ticket }} avec le lien de la PR."
