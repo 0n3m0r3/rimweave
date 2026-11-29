@@ -1,0 +1,47 @@
+title: Orbit Ticket -> Dev Codex -> Revue Indépendante
+isolation: worktree
+inputs:
+  ticket:
+    type: string
+    required: true
+    description: "ID du ticket Orbit (ex: RIMWE-12) ou résumé de la tâche"
+
+steps:
+  - id: triage
+    inputs: [ticket]
+    role:
+      name: orchestrateur
+      prompt: "Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit, inspecte le dépôt et produis un plan concis avec les fichiers concernés et les vérifications prévues."
+
+  - id: implement
+    needs: [triage]
+    inputs: [ticket]
+    role:
+      name: dev_codex
+      prompt: "Implémente uniquement le plan validé pour {{ inputs.ticket }} dans ce worktree. Exécute les tests disponibles (ou via le MCP rimworld si nécessaire) et vérifie qu'ils passent. Aucun commit ni push."
+
+  - id: review
+    needs: [implement]
+    inputs: [ticket]
+    role:
+      name: revue_independante
+      prompt: "Revue stricte en lecture seule des changements pour {{ inputs.ticket }} : bugs, régressions, sécurité, cas limites et couverture de tests. Ne modifie aucun fichier."
+
+  - id: approval_gate
+    needs: [review]
+    title: "Validation avant commit et PR"
+    description: "Vérifie le résumé des tests et la contre-revue avant d'autoriser le commit, la PR GitHub et la mise à jour Orbit."
+    gate:
+      question: "Approuver le commit, la PR GitHub et la mise à jour Orbit ?"
+      choices:
+        approve: ~
+        reject: { comment: required }
+    on:
+      reject: { goto: implement, max_loops: 3 }
+
+  - id: finalize
+    needs: [approval_gate]
+    inputs: [ticket]
+    role:
+      name: orchestrateur
+      prompt: "Crée un commit propre, pousse la branche, ouvre la PR via gh pr create et résume le lien PR ainsi que l'état du ticket Orbit {{ inputs.ticket }}."

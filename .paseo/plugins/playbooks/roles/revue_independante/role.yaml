@@ -1,0 +1,7 @@
+title: Revue Indépendante
+readonly: true
+agent:
+  provider: antigravity
+  model: gemini-4-carbon
+  mode: plan
+  thinking: medium

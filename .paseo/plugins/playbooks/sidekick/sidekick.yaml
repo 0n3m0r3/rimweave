@@ -1,0 +1,18 @@
+sidekick:
+  tier: orchestrator
+  watch:
+    - gate.escalated
+    - gate.returned
+    - run.failed
+    - run.manager_lost
+    - step.waiting_manager_stuck
+    - manager.question_pending
+    - run.held
+    - run.released
+  subagents:
+    tier: worker
+    archive_workspace: true
+    archive_after: 10m
+  runs:
+    max_concurrent: 2
+    confirm_bulk: false

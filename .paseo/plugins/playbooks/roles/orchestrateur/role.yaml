@@ -1,0 +1,6 @@
+title: Orchestrator (Neon)
+readonly: false
+agent:
+  provider: antigravity
+  model: gemini-pro-orchestrator-neon
+  mode: full-access

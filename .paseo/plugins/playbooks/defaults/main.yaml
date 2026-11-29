@@ -1,0 +1,21 @@
+tiers:
+  orchestrator:
+    - { provider: codex, model: gpt-6.2-sol, mode: full-access }
+    - { provider: antigravity, model: gemini-pro-orchestrator-neon, mode: full-access }
+  worker:
+    - { provider: codex, model: gpt-6.2-sol, mode: full-access, thinking: xhigh }
+    - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: medium }
+  reviewer:
+    - { provider: antigravity, model: gemini-4-carbon, mode: plan, thinking: medium }
+    - { provider: codex, model: gpt-6.2-sol, mode: plan }
+
+providers:
+  exhausted_for: 1h
+  fallback: [codex/gpt-6.2-sol]
+
+agent:
+  tier: worker
+
+manager:
+  tier: orchestrator
+  compact: { above_tokens: 150000 }
