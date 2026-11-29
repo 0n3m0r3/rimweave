@@ -1,0 +1,58 @@
+title: Vérification RimWorld 1.7 sur PC
+description: Sérialise l'accès au PC Windows via le MCP rimworld (build 1.7, tests complets, déploiement et lancement headless) et met le run en pause si le PC ou le tunnel est injoignable.
+hidden: true
+concurrency: 1
+
+inputs:
+  ticket:
+    type: string
+    required: true
+    description: "ID du ticket Orbit"
+
+outputs:
+  game_test_status:
+    type: enum
+    values: [passed, failed, skipped]
+  game_test_report:
+    type: string
+
+steps:
+  - id: run_pc_tests
+    title: Test RimWorld 1.7 (PC)
+    description: Exécute rimworld_build, rimworld_test (all), rimworld_deploy, rimworld_launch (-Headless), rimworld_read_log et rimworld_stop sur la branche poussée du run.
+    inputs: [ticket]
+    outputs:
+      game_test_status:
+        type: enum
+        values: [passed, failed, skipped]
+      game_test_report:
+        type: string
+    role:
+      name: testeur_rimworld
+      prompt: >-
+        Vérifie l'implémentation de {{ inputs.ticket }} présente dans {{ worktree }} sur le PC Windows via le MCP rimworld : vérifie que la branche courante de {{ worktree }} est bien commitée et poussée, puis exécute rimworld_build et rimworld_test (suite all) en Release puis Debug, rimworld_deploy, rimworld_launch (headless: true, mods: ["rimweave.framework"]), rimworld_read_log et enfin rimworld_stop. Si le PC ou le tunnel est injoignable, retourne pc_offline. En cas d'erreur de compilation, de test ou de log en jeu, retourne failed avec game_test_status="failed" et le détail dans game_test_report. Si tout passe, retourne passed avec game_test_status="passed" et le résumé factuel dans game_test_report.
+    outcomes: [passed, failed, pc_offline, aborted]
+    on:
+      failed: complete
+      aborted: fail
+      pc_offline:
+        ask: "Le PC Windows ou le tunnel MCP rimworld est injoignable pour {{ playbook.inputs.ticket }}. Allume le PC ou relance le tunnel puis clique Réessayer."
+        max_loops: 10
+        choices:
+          retry:
+            label: "Réessayer le test PC"
+            comment: none
+            color: primary
+          skip:
+            outcome: passed
+            label: "Continuer sans test PC"
+            comment: required
+            color: warning
+            outputs:
+              game_test_status: skipped
+              game_test_report: "Test PC ignoré par l'humain : {{ gate.comment }}"
+          abort:
+            outcome: aborted
+            label: "Arrêter le run"
+            comment: optional
+            color: danger

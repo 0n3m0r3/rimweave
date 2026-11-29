@@ -1,4 +1,4 @@
-title: Orbit Ticket -> Dev Codex -> Revue -> Doc -> Finalize
+title: Orbit Ticket -> Dev Codex -> Test PC 1.7 -> Revue -> Doc -> Finalize
 isolation: worktree
 inputs:
   ticket:
@@ -11,21 +11,31 @@ steps:
     inputs: [ticket]
     role:
       name: orchestrateur
-      prompt: "Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit, inspecte le dépôt et produis un plan concis avec les fichiers concernés et les vérifications prévues."
+      prompt: >-
+        Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit, inspecte le dépôt dans {{ worktree }} en lecture seule et produis un plan concis avec les fichiers concernés et les vérifications prévues (tests autonomes + test RimWorld 1.7 sur PC).
 
   - id: implement
     needs: [triage]
     inputs: [ticket]
     role:
       name: dev_codex
-      prompt: "Implémente uniquement le plan validé pour {{ inputs.ticket }} dans ce worktree. Exécute les tests disponibles (ou via le MCP rimworld si nécessaire) et vérifie qu'ils passent. Aucun commit ni push."
+      prompt: >-
+        Implémente uniquement le plan validé pour {{ inputs.ticket }} dans {{ worktree }}. Exécute les tests autonomes disponibles dans {{ worktree }} (dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release et python3 -m unittest discover -s tools -p 'test_*.py' -v) et vérifie qu'ils passent. Ensuite, stage explicitement les fichiers modifiés/créés par chemin (jamais git add -A / git add ., jamais .paseo/ sauf demande explicite), crée un commit propre sur la branche dédiée de {{ worktree }} et pousse-la sur origin (git -C {{ worktree }} push -u origin HEAD ; jamais sur main) afin que l'étape suivante puisse compiler et tester la branche sur le PC Windows via le MCP rimworld.
+
+  - id: rimworld_verify
+    title: Vérification RimWorld 1.7 (PC)
+    needs: [implement]
+    playbook:
+      name: rimworld-verify
+    inputs: [ticket]
 
   - id: review
-    needs: [implement]
-    inputs: [ticket]
+    needs: [rimworld_verify]
+    inputs: [ticket, game_test_status, game_test_report]
     role:
       name: revue_independante
-      prompt: "Revue stricte en lecture seule des changements pour {{ inputs.ticket }} : bugs, régressions, sécurité, cas limites et couverture de tests. Ne modifie aucun fichier. Retourne approved si les tests passent sans constat Bloquant ni Majeur, sinon changes_requested."
+      prompt: >-
+        Revue stricte en lecture seule des changements pour {{ inputs.ticket }} dans {{ worktree }} (diff contre origin/main) : bugs, régressions, sécurité, cas limites, couverture de tests et résultat de la vérification RimWorld 1.7 sur PC (statut={{ inputs.game_test_status }}, rapport={{ inputs.game_test_report }}). Si game_test_status vaut failed, retourne obligatoirement changes_requested avec les erreurs RimWorld 1.7 à corriger et tout autre constat. Ne modifie aucun fichier. Retourne approved si game_test_status vaut passed (ou skipped sur décision humaine explicite), que les tests autonomes passent et qu'il n'y a aucun constat Bloquant ni Majeur, sinon changes_requested.
     outcomes: [approved, changes_requested]
     on:
       changes_requested: { goto: implement, max_loops: 3 }
@@ -36,7 +46,7 @@ steps:
     role:
       name: documentation
       prompt: >-
-        Vérifie si les changements de {{ inputs.ticket }} (ajouts, modifications ou suppressions) impactent la documentation dans ce worktree rimweave (README.md, commentaires XML) ou dans /workspace/rimweave-docs. Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/$(basename "$PWD") sur la branche docs/$(basename "$PWD") pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, et valide avec dotnet tool restore et python3 tools/build.py (plus les tests rimweave si rimweave a été touché). Aucun commit ni push.
+        Vérifie si les changements de {{ inputs.ticket }} dans {{ worktree }} (git -C {{ worktree }} diff origin/main — ajouts, modifications ou suppressions) impactent la documentation dans {{ worktree }} (README.md, commentaires XML) ou dans /workspace/rimweave-docs. Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/{{ run.id }} sur la branche docs/{{ run.id }} pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, et valide avec dotnet tool restore et python3 tools/build.py (plus les tests autonomes dans {{ worktree }} si des fichiers de {{ worktree }} ont été touchés). Aucun commit ni push dans cette étape.
 
   - id: docs_review
     needs: [docs_update]
@@ -44,15 +54,15 @@ steps:
     role:
       name: revue_independante
       prompt: >-
-        Revue documentaire stricte en lecture seule pour {{ inputs.ticket }} : vérifie par rapport au diff code dans ce worktree rimweave (et, s'il existe, dans /workspace/rimweave-docs/.local/worktrees/$(basename "$PWD")) que tout ajout, modification ou suppression impactant la doc est couvert, qu'un exemple pertinent accompagne les changements complexes, que la doc publique est en anglais sans référence privée (ni ID Orbit), que les snapshots api/examples restent intacts, et que python3 tools/build.py (et les tests rimweave si des fichiers rimweave ont été touchés) passe. Ne modifie aucun fichier. Retourne approved sans constat Bloquant ni Majeur, sinon changes_requested.
+        Revue documentaire stricte en lecture seule pour {{ inputs.ticket }} : vérifie par rapport au diff code dans {{ worktree }} (et, s'il existe, dans /workspace/rimweave-docs/.local/worktrees/{{ run.id }}) que tout ajout, modification ou suppression impactant la doc est couvert, qu'un exemple pertinent accompagne les changements complexes, que la doc publique est en anglais sans référence privée (ni ID Orbit), que les snapshots api/examples restent intacts, et que python3 tools/build.py (et les tests autonomes dans {{ worktree }} si des fichiers rimweave ont été touchés) passe. Ne modifie aucun fichier. Retourne approved sans constat Bloquant ni Majeur, sinon changes_requested.
     outcomes: [approved, changes_requested]
     on:
       changes_requested: { goto: docs_update, max_loops: 3 }
 
   - id: finalize
     needs: [docs_review]
-    inputs: [ticket]
+    inputs: [ticket, game_test_status, game_test_report]
     role:
       name: orchestrateur
       prompt: >-
-        Crée un commit propre, pousse la branche et ouvre la PR dans rimweave via gh pr create (sans jamais merger dans main). Si /workspace/rimweave-docs/.local/worktrees/$(basename "$PWD") existe avec des changements documentaires, crée aussi un commit propre, pousse la branche docs/$(basename "$PWD"), ouvre la PR liée dans rimweave-docs via gh pr create (sans jamais merger dans main) puis retire ce worktree temporaire (git -C /workspace/rimweave-docs worktree remove). Mets à jour le ticket Orbit {{ inputs.ticket }} avec le ou les liens PR (sans le passer en Done).
+        Dans {{ worktree }}, s'il reste des changements non commités (ex. README.md ou commentaires XML ajoutés par docs_update), stage-les explicitement par chemin, crée un commit propre et pousse la branche du run sur origin (jamais sur main). Ouvre (ou mets à jour si elle existe déjà pour cette branche) la PR dans rimweave via gh pr create en résumant le résultat des tests PC RimWorld 1.7 ({{ inputs.game_test_status }} : {{ inputs.game_test_report }}) — sans jamais merger dans main. Si /workspace/rimweave-docs/.local/worktrees/{{ run.id }} existe avec des changements documentaires, crée un commit propre, pousse la branche docs/{{ run.id }}, ouvre la PR liée dans rimweave-docs via gh pr create (sans jamais merger dans main) puis retire ce worktree temporaire (git -C /workspace/rimweave-docs worktree remove /workspace/rimweave-docs/.local/worktrees/{{ run.id }}). Si ce worktree temporaire existe sans changement, retire-le également. Mets à jour le ticket Orbit {{ inputs.ticket }} avec le ou les liens PR (sans le passer en Done).

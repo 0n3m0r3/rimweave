@@ -1,0 +1,7 @@
+title: Testeur RimWorld 1.7 (PC)
+readonly: true
+agent:
+  provider: codex
+  model: gpt-6.2-sol
+  mode: full-access
+  thinking: medium
