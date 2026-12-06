@@ -26,7 +26,7 @@ dotnet build RimWeave.sln --configuration Debug
 dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release
 ```
 
-This test host links the production contribution contracts, lock contracts, measured property contracts and log formatter with their existing tests. It needs neither RimWorld assemblies nor `RimWeave.local.props`. GitHub runs this subset and the package-source checks. It does not compile the complete mod or validate native integration; run the full solution tests and relevant game scenarios locally.
+This test host links the production contribution, lock, measured property and preference contracts and the log formatter with their existing tests. It needs neither RimWorld assemblies nor `RimWeave.local.props`. GitHub runs this subset and the package-source checks. It does not compile the complete mod or validate native integration; run the full solution tests and relevant game scenarios locally.
 
 ## Run in RimWorld
 
