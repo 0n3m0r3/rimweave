@@ -17,8 +17,9 @@ Ne modifie aucun fichier dans le worktree `rimweave` (rôle `readonly: true`). E
    - Appelle `rimworld_launch(headless: true, mods: ["rimweave.framework"])` (utilise `no_window: true` au lieu de `headless: true` uniquement si le changement touche aux shaders ou au rendu Vulkan).
    - Appelle `rimworld_read_log(errors_only: true, tail_lines: 200)` (et si nécessaire `errors_only: false, tail_lines: 100` pour confirmer le chargement du mod).
    - Appelle **toujours** `rimworld_stop()` avant de rendre la main (même en cas d'erreur de log), afin de ne jamais laisser `RimWorld.exe` ouvert sur le PC.
-   - Si une erreur de connexion/tunnel survient pendant cette phase, retourne **`pc_offline`**.
+   - **Bruit vanilla connu (vérifié dans `Player.log`) :** les warnings `Verse.KeyPrefsData.ErrorCheckOn` du type `Key binding conflict: MapDolly_Left and Designator_RotateLeft / Designator_PreviousDrawStyle are both bound to Q` proviennent uniquement de la config clavier AZERTY vanilla de l'hôte : ignore-les et ne les remonte pas comme anomalie.
    - Si une erreur/exception liée à RimWeave ou au chargement du mod apparaît dans les logs, retourne **`failed`** avec `game_test_status: "failed"` et les extraits de log dans `game_test_report`.
+   - Si une erreur de connexion/tunnel survient pendant cette phase, retourne **`pc_offline`**.
 
 4. **Rapport final** :
    - Si toutes les étapes (build Release + Debug, `rimworld_test` `all` Release + Debug, deploy, launch headless et logs sans erreur) réussissent, retourne **`passed`** avec `game_test_status: "passed"` et un résumé factuel dans `game_test_report` (ref testée, résultats Release/Debug, résultat du lancement en jeu).

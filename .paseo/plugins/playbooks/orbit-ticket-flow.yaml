@@ -5,6 +5,10 @@ inputs:
     type: string
     required: true
     description: "ID du ticket Orbit (ex: RIMWE-12) ou résumé de la tâche"
+  notify_agent_id:
+    type: string
+    default: ""
+    description: "ID du chat Paseo appelant à notifier en fin de run via paseo send (rempli auto par paseo-playbook)"
 
 steps:
   - id: triage
@@ -12,7 +16,7 @@ steps:
     role:
       name: orchestrateur
       prompt: >-
-        Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit, inspecte le dépôt dans {{ worktree }} en lecture seule et produis un plan concis avec les fichiers concernés et les vérifications prévues (tests autonomes + test RimWorld 1.7 sur PC).
+        Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit et passe son statut à In Progress (s'il est en Todo/Backlog). Inspecte le dépôt dans {{ worktree }} en lecture seule et produis un plan concis avec les fichiers concernés et les vérifications prévues (tests autonomes + test RimWorld 1.7 sur PC).
 
   - id: implement
     needs: [triage]
@@ -61,8 +65,8 @@ steps:
 
   - id: finalize
     needs: [docs_review]
-    inputs: [ticket, game_test_status, game_test_report]
+    inputs: [ticket, game_test_status, game_test_report, notify_agent_id]
     role:
       name: orchestrateur
       prompt: >-
-        Dans {{ worktree }}, s'il reste des changements non commités (ex. README.md ou commentaires XML ajoutés par docs_update), stage-les explicitement par chemin, crée un commit propre et pousse la branche du run sur origin (jamais sur main). Ouvre (ou mets à jour si elle existe déjà pour cette branche) la PR dans rimweave via gh pr create en résumant le résultat des tests PC RimWorld 1.7 ({{ inputs.game_test_status }} : {{ inputs.game_test_report }}) — sans jamais merger dans main. Si /workspace/rimweave-docs/.local/worktrees/{{ run.id }} existe avec des changements documentaires, crée un commit propre, pousse la branche docs/{{ run.id }}, ouvre la PR liée dans rimweave-docs via gh pr create (sans jamais merger dans main) puis retire ce worktree temporaire (git -C /workspace/rimweave-docs worktree remove /workspace/rimweave-docs/.local/worktrees/{{ run.id }}). Si ce worktree temporaire existe sans changement, retire-le également. Mets à jour le ticket Orbit {{ inputs.ticket }} avec le ou les liens PR (sans le passer en Done).
+        Dans {{ worktree }}, s'il reste des changements non commités (ex. README.md ou commentaires XML ajoutés par docs_update), stage-les explicitement par chemin, crée un commit propre et pousse la branche du run sur origin (jamais sur main). Ouvre (ou mets à jour si elle existe déjà pour cette branche) la PR dans rimweave via gh pr create en résumant le résultat des tests PC RimWorld 1.7 ({{ inputs.game_test_status }} : {{ inputs.game_test_report }}) — sans jamais merger dans main. Si /workspace/rimweave-docs/.local/worktrees/{{ run.id }} existe avec des changements documentaires, crée un commit propre, pousse la branche docs/{{ run.id }}, ouvre la PR liée dans rimweave-docs via gh pr create (sans jamais merger dans main) puis retire ce worktree temporaire (git -C /workspace/rimweave-docs worktree remove /workspace/rimweave-docs/.local/worktrees/{{ run.id }}). Si ce worktree temporaire existe sans changement, retire-le également. Mets à jour le ticket Orbit {{ inputs.ticket }} avec le ou les liens PR et passe son statut à In Review (ou garde In Progress si In Review n'existe pas dans les statuts Orbit ; ne passe jamais en Done avant merge). Enfin, si {{ inputs.notify_agent_id }} est non vide, exécute `paseo send "{{ inputs.notify_agent_id }}" --no-wait "<compte-rendu concis en français : ticket, liens PR rimweave + rimweave-docs, résultats tests .NET/Python/RimWorld 1.7, nouveau statut Orbit, prêt à enchaîner le ticket suivant>"` afin que le chat principal de Louka reçoive le rapport et le ping.
