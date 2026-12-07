@@ -15,10 +15,12 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Test the original sources without distributing a second framework assembly. -->
+    <Compile Include="../RimWeave/Attachments/*.cs" Link="Production/Attachments/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Contributions/*.cs" Link="Production/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Locks/*.cs" Link="Production/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Properties/*.cs" Link="Production/Properties/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Logging/LogMessageFormatter.cs" Link="Production/LogMessageFormatter.cs" />
+    <Compile Include="../RimWeave.Tests/Attachments/*.cs" Link="Tests/Attachments/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Contributions/*.cs" Link="Tests/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Locks/*.cs" Link="Tests/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Properties/*.cs" Link="Tests/Properties/%(Filename)%(Extension)" />
