@@ -3,13 +3,13 @@ namespace RimWeave.Knowledge;
 /// <summary>The quality and agreement of the evidence for a field in one observer's view.</summary>
 public enum KnowledgeFieldStatus
 {
-    /// <summary>No observation in the supplied scope reports the field.</summary>
+    /// <summary>Metadata is readable throughout the supplied scope and no observation reports the field.</summary>
     Unknown,
 
-    /// <summary>The usable observations that report the field agree on one value.</summary>
+    /// <summary>Metadata is readable throughout the supplied scope and the observations that report the field agree on one value.</summary>
     Known,
 
-    /// <summary>The observations report different values for the field.</summary>
+    /// <summary>Metadata is readable throughout the supplied scope and observations report different values for the field.</summary>
     Conflicting,
 
     /// <summary>Some scoped observations have unreadable metadata, so the evidence is incomplete.</summary>

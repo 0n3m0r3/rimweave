@@ -26,8 +26,11 @@ public sealed class KnowledgeObservation : IContribution
     /// <param name="factId">The fact identity.</param>
     /// <param name="observerId">A nonblank observer identifier with no surrounding whitespace.</param>
     /// <param name="metadata">The contribution metadata, which may be undeclared or unavailable.</param>
-    /// <param name="fields">The reported keys and values, following the same rules as <see cref="KnowledgeFact.Fields"/>.
-    /// An empty sequence reports awareness of the fact alone.</param>
+    /// <param name="fields">Reported field pairs with unique keys. Keys and values are nonblank and
+    /// have no surrounding whitespace. An empty sequence reports awareness of the fact alone.</param>
+    /// <exception cref="ArgumentNullException">An argument or a field key or value is null.</exception>
+    /// <exception cref="ArgumentException">The observer identifier, a field key or a field value is blank
+    /// or has surrounding whitespace, or a field key is duplicated.</exception>
     public KnowledgeObservation(ContributionId factId, string observerId, ContributionMetadata metadata,
         IEnumerable<KeyValuePair<string, string>> fields)
     {

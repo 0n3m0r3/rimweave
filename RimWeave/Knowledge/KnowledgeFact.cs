@@ -17,7 +17,9 @@ public sealed class KnowledgeFact
 
     /// <summary>Describes a fact without registering or publishing it.</summary>
     /// <param name="id">The fact identity.</param>
-    /// <param name="fields">Unique keys with nonblank values. Keys and values have no surrounding whitespace.</param>
+    /// <param name="fields">Field pairs with unique keys. Keys and values are nonblank and have no surrounding whitespace.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="id"/>, <paramref name="fields"/> or a field key or value is null.</exception>
+    /// <exception cref="ArgumentException">A field key or value is blank or has surrounding whitespace, or a key is duplicated.</exception>
     public KnowledgeFact(ContributionId id, IEnumerable<KeyValuePair<string, string>> fields)
     {
         ArgumentNullException.ThrowIfNull(id);
