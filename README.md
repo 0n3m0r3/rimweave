@@ -48,7 +48,7 @@ For the two-consumer composition example, also copy `examples/RimWeave.Example.P
 
 ## Developer documentation
 
-Explanations, integration guides and the API reference are maintained in a separate documentation site. The first preview is under review and has not been published yet.
+The [RimWeave developer site](https://0n3m0r3.github.io/rimweave-docs/) includes integration guides, examples and the C# API reference. Check [Versions and changes](https://0n3m0r3.github.io/rimweave-docs/compatibility/versions.html) for contracts added since the last API export.
 
 ## License
 
