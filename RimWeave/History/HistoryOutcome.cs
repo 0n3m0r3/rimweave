@@ -14,6 +14,8 @@ public sealed record HistoryOutcome
     /// <summary>Captures a declared outcome without interpreting its meaning.</summary>
     /// <param name="kind">A nonblank outcome kind with no surrounding whitespace.</param>
     /// <param name="reference">An optional nonblank reference with no surrounding whitespace.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="kind"/> is null.</exception>
+    /// <exception cref="ArgumentException">A supplied kind or reference is blank or has surrounding whitespace.</exception>
     public HistoryOutcome(string kind, string? reference = null)
     {
         Kind = IdentifierRules.ValidatePart(kind, nameof(kind));

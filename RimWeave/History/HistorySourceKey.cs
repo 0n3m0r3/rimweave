@@ -4,10 +4,11 @@ namespace RimWeave.History;
 
 /// <summary>A value key for comparing emissions in a caller-selected history scope.</summary>
 /// <remarks>
-/// Equality compares the attributed fact, source reference and declared observer. Opaque references
-/// are compared case-sensitively. Providers must keep the same key components on re-emission
-/// and distinguish separate records in that scope. Equality says nothing about payload equality
-/// or whether another provider described the same event. The consumer decides how to use the key.
+/// Equality uses the <see cref="ContributionId"/> value and compares the source and observer
+/// references using ordinal, case-sensitive equality. An omitted observer forms its own
+/// perspective. The origin type, context, participants and outcomes are outside the key.
+/// Providers must reuse the key components on re-emission and distinguish separate records
+/// in the same scope. Consumers decide what matching keys mean for their own storage.
 /// </remarks>
 public sealed record HistorySourceKey
 {

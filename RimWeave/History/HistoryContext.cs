@@ -14,6 +14,8 @@ public sealed record HistoryContext
     /// <summary>Captures the provider's context without resolving it.</summary>
     /// <param name="tick">A nonnegative tick, or null when omitted.</param>
     /// <param name="reference">An optional nonblank reference with no surrounding whitespace.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tick"/> is negative.</exception>
+    /// <exception cref="ArgumentException">A supplied <paramref name="reference"/> is blank or has surrounding whitespace.</exception>
     public HistoryContext(long? tick, string? reference = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick.GetValueOrDefault(), nameof(tick));
