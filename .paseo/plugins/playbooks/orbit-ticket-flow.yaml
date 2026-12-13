@@ -1,4 +1,4 @@
-title: Orbit Ticket -> Dev Codex -> Test PC 1.7 -> Revue -> Doc -> Finalize
+title: Orbit Ticket -> Dev Codex -> Test PC 1.7 -> Revue -> Doc -> PR -> Merge -> Pages -> Orbit Done
 isolation: worktree
 inputs:
   ticket:
@@ -26,9 +26,13 @@ steps:
       prompt: >-
         Implémente uniquement le plan validé pour {{ inputs.ticket }} dans {{ worktree }}. Exécute les tests autonomes disponibles dans {{ worktree }} (dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release et python3 -m unittest discover -s tools -p 'test_*.py' -v) et vérifie qu'ils passent. Ensuite, stage explicitement les fichiers modifiés/créés par chemin (jamais git add -A / git add ., jamais .paseo/ sauf demande explicite), crée un commit propre sur la branche dédiée de {{ worktree }} et pousse-la sur origin (git -C {{ worktree }} push -u origin HEAD ; jamais sur main) afin que l'étape suivante puisse compiler et tester la branche sur le PC Windows via le MCP rimworld.
 
+  - id: pin_revision
+    needs: [implement]
+    script: { run: delivery.py }
+    outputs: { tested_sha: {} }
   - id: rimworld_verify
     title: Vérification RimWorld 1.7 (PC)
-    needs: [implement]
+    needs: [pin_revision]
     playbook:
       name: rimworld-verify
     inputs: [ticket]
@@ -39,7 +43,7 @@ steps:
     role:
       name: revue_independante
       prompt: >-
-        Revue stricte en lecture seule des changements pour {{ inputs.ticket }} dans {{ worktree }} (diff contre origin/main) : bugs, régressions, sécurité, cas limites, couverture de tests et résultat de la vérification RimWorld 1.7 sur PC (statut={{ inputs.game_test_status }}, rapport={{ inputs.game_test_report }}). Si game_test_status vaut failed, retourne obligatoirement changes_requested avec les erreurs RimWorld 1.7 à corriger et tout autre constat. Ne modifie aucun fichier. Retourne approved si game_test_status vaut passed (ou skipped sur décision humaine explicite), que les tests autonomes passent et qu'il n'y a aucun constat Bloquant ni Majeur, sinon changes_requested.
+        Revue stricte en lecture seule des changements pour {{ inputs.ticket }} dans {{ worktree }} (diff contre origin/main) : bugs, régressions, sécurité, cas limites, couverture de tests et résultat de la vérification RimWorld 1.7 sur PC (statut={{ inputs.game_test_status }}, rapport={{ inputs.game_test_report }}). Si game_test_status vaut failed, retourne obligatoirement changes_requested avec les erreurs RimWorld 1.7 à corriger et tout autre constat. Ne modifie aucun fichier. Retourne approved si game_test_status vaut passed, que les tests autonomes passent et qu'il n'y a aucun constat Bloquant ni Majeur, sinon changes_requested.
     outcomes: [approved, changes_requested]
     on:
       changes_requested: { goto: implement, max_loops: 3 }
@@ -50,7 +54,7 @@ steps:
     role:
       name: documentation
       prompt: >-
-        Vérifie si les changements de {{ inputs.ticket }} dans {{ worktree }} (git -C {{ worktree }} diff origin/main — ajouts, modifications ou suppressions) impactent la documentation dans {{ worktree }} (README.md, commentaires XML) ou dans /workspace/rimweave-docs. Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/{{ run.id }} sur la branche docs/{{ run.id }} pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, et valide avec dotnet tool restore et python3 tools/build.py (plus les tests autonomes dans {{ worktree }} si des fichiers de {{ worktree }} ont été touchés). Aucun commit ni push dans cette étape.
+        Vérifie si les changements de {{ inputs.ticket }} dans {{ worktree }} (git -C {{ worktree }} diff origin/main — ajouts, modifications ou suppressions) impactent la documentation dans {{ worktree }} (README.md) ou dans /workspace/rimweave-docs. Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/{{ run.id }} sur la branche docs/{{ run.id }} pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, et valide avec dotnet tool restore et python3 tools/build.py (plus les tests autonomes dans {{ worktree }} si des fichiers de {{ worktree }} ont été touchés). Aucun commit ni push dans cette étape.
 
   - id: docs_review
     needs: [docs_update]
@@ -63,10 +67,40 @@ steps:
     on:
       changes_requested: { goto: docs_update, max_loops: 3 }
 
-  - id: finalize
+
+  - id: prepare_pr
     needs: [docs_review]
-    inputs: [ticket, game_test_status, game_test_report, notify_agent_id]
+    inputs: [ticket, tested_sha, game_test_status, game_test_report]
+    outputs: { pr_number: {}, docs_pr: {}, docs_sha: {} }
     role:
       name: orchestrateur
       prompt: >-
-        Dans {{ worktree }}, s'il reste des changements non commités (ex. README.md ou commentaires XML ajoutés par docs_update), stage-les explicitement par chemin, crée un commit propre et pousse la branche du run sur origin (jamais sur main). Ouvre (ou mets à jour si elle existe déjà pour cette branche) la PR dans rimweave via gh pr create en résumant le résultat des tests PC RimWorld 1.7 ({{ inputs.game_test_status }} : {{ inputs.game_test_report }}) — sans jamais merger dans main. Si /workspace/rimweave-docs/.local/worktrees/{{ run.id }} existe avec des changements documentaires, crée un commit propre, pousse la branche docs/{{ run.id }}, ouvre la PR liée dans rimweave-docs via gh pr create (sans jamais merger dans main) puis retire ce worktree temporaire (git -C /workspace/rimweave-docs worktree remove /workspace/rimweave-docs/.local/worktrees/{{ run.id }}). Si ce worktree temporaire existe sans changement, retire-le également. Mets à jour le ticket Orbit {{ inputs.ticket }} avec le ou les liens PR et passe son statut à In Review (ou garde In Progress si In Review n'existe pas dans les statuts Orbit ; ne passe jamais en Done avant merge). Enfin, si {{ inputs.notify_agent_id }} est non vide, exécute `paseo send "{{ inputs.notify_agent_id }}" --no-wait "<compte-rendu concis en français : ticket, liens PR rimweave + rimweave-docs, résultats tests .NET/Python/RimWorld 1.7, nouveau statut Orbit, prêt à enchaîner le ticket suivant>"` afin que le chat principal de Louka reçoive le rapport et le ping.
+        Vérifie les deux revues et le résultat PC {{ inputs.game_test_status }} sur {{ inputs.tested_sha }}. Si le test est absent, failed ou skipped, arrête avant toute fusion.
+        Dans {{ worktree }}, commit par chemin du README validé si nécessaire, pousse la branche du run et ouvre ou mets à jour la PR vers main avec le rapport {{ inputs.game_test_report }}.
+        Vérifie aussi /workspace/rimweave-docs/.local/worktrees/{{ run.id }}. Si la documentation a changé, valide, commit et pousse docs/{{ run.id }} puis ouvre ou actualise la PR liée.
+        Retourne pr_number et, pour la documentation, docs_pr et docs_sha (numéro et SHA complet de tête, ou la chaîne none pour chacun en l’absence de modifications).
+        Ajoute les liens GitHub vérifiés à Orbit {{ inputs.ticket }} et garde In Progress. Ne fusionne pas dans cette étape.
+  - id: merge
+    title: Fusionner les PR validées
+    needs: [prepare_pr]
+    inputs: [pr_number, docs_pr, docs_sha, tested_sha, game_test_status]
+    script: { run: delivery.py, poll: 30s }
+    timeout: 30m
+    outputs: { merged_sha: {}, site_sha: {} }
+  - id: publish
+    title: Vérifier main et publier la documentation modifiée sur GitHub Pages
+    needs: [merge]
+    inputs: [merged_sha, site_sha]
+    script: { run: delivery.py, poll: 30s }
+    timeout: 45m
+    outputs: { publication: {} }
+  - id: finalize
+    needs: [publish]
+    inputs: [ticket, pr_number, merged_sha, site_sha, publication, notify_agent_id, docs_pr]
+    role:
+      name: orchestrateur
+      prompt: >-
+        Vérifie la fusion GitHub de rimweave #{{ inputs.pr_number }} ({{ inputs.merged_sha }}) et, le cas échéant, de rimweave-docs #{{ inputs.docs_pr }}.
+        Consigne les liens des PR, les SHA et le résultat Pages {{ inputs.publication }} pour {{ inputs.site_sha }} dans Orbit {{ inputs.ticket }}.
+        Passe le ticket en Done uniquement si toutes les étapes sont validées. Retire le worktree documentaire du run uniquement s’il est propre et ses changements intégrés.
+        Si {{ inputs.notify_agent_id }} est renseigné, exécute paseo send "{{ inputs.notify_agent_id }}" --no-wait avec un bilan concis en français.
