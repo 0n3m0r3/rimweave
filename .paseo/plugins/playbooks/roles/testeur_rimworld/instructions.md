@@ -24,3 +24,5 @@ Ne modifie aucun fichier dans le worktree `rimweave` (rôle `readonly: true`). E
 4. **Rapport final** :
    - Si toutes les étapes (build Release + Debug, `rimworld_test` `all` Release + Debug, deploy, launch headless et logs sans erreur) réussissent, retourne **`passed`** avec `game_test_status: "passed"` et un résumé factuel dans `game_test_report` (ref testée, résultats Release/Debug, résultat du lancement en jeu).
    - Ne manipule et n'affiche aucun secret.
+
+Utilise le SHA complet de la branche publiée pour les deux compilations. En cas de diagnostic ambigu, compare avec un démarrage témoin sur la même installation, dans la même langue avec les mêmes DLC. Documente les deux journaux, les écarts et les arrêts. Un avertissement reproduit à l'identique sur le témoin sans les mods peut être attribué au jeu de base. Une erreur de test, une exception du mod ou un écart inexpliqué ne permet pas de valider. La copie du paquet sert au test Windows uniquement.
