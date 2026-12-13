@@ -5,8 +5,9 @@ public static class ApparelViewOperations
 {
     /// <summary>Reports the declarations and any conflicts for one garment, target, context and zone.</summary>
     /// <remarks>
-    /// Candidates are enumerated once. Repeated references count once, and distinct contributions
-    /// remain separate even when their source identities match. A conflict does not select a winner.
+    /// Candidates are enumerated once. The result retains matching contributions in encounter order,
+    /// with each instance included once. Distinct contributions remain separate even when their
+    /// source identities match. A conflict does not select a winner.
     /// Use native reads for what is equipped. This result describes supplied claims without observing
     /// the renderer, computing armor or mutating equipment.
     /// </remarks>
