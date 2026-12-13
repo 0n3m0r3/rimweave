@@ -23,7 +23,10 @@ public sealed class SubjectAspectReference<TSubject> : IContribution where TSubj
     /// <param name="scope">The scope bound by the caller or provider.</param>
     /// <param name="metadata">The provider's metadata with an assigned identity or a recorded load error.</param>
     /// <param name="availability">The provider's reported availability.</param>
-    /// <param name="referenceKey">For available references, a nonblank provider key with no surrounding whitespace.</param>
+    /// <param name="referenceKey">A nonblank provider key with no surrounding whitespace when available, otherwise null.</param>
+    /// <exception cref="ArgumentNullException">The scope, metadata or required key is null.</exception>
+    /// <exception cref="ArgumentException">Metadata has neither an identity nor a load error, or the key is invalid for the availability.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The availability is undefined.</exception>
     public SubjectAspectReference(
         SubjectAspectScope<TSubject> scope,
         ContributionMetadata metadata,

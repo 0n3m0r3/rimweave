@@ -15,6 +15,9 @@ public sealed class SubjectAspectScope<TSubject> where TSubject : class
     /// <param name="subject">The exact subject instance.</param>
     /// <param name="aspect">The requested kind of information.</param>
     /// <param name="roleContext">The exact context instance. Required for roles and forbidden for other aspects.</param>
+    /// <exception cref="ArgumentNullException">The subject or required role context is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The aspect is undefined.</exception>
+    /// <exception cref="ArgumentException">A context is supplied for an aspect other than a role.</exception>
     public SubjectAspectScope(TSubject subject, SubjectAspect aspect, object? roleContext = null)
     {
         ArgumentNullException.ThrowIfNull(subject);
