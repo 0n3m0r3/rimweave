@@ -41,13 +41,17 @@ public sealed class PresentationDescriptor : IContribution
     /// <param name="supports">The support declarations, or null for an empty list.</param>
     /// <param name="accessories">The accessory declarations, or null for an empty list.</param>
     /// <remarks>
+    /// Requirement identifiers are compared using ordinal, case-sensitive equality.
     /// Within each list, identical entries are retained once in first occurrence order.
     /// The same identifier can appear independently in different lists.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="identity"/> is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="identity"/>, <paramref name="activityId"/> or <paramref name="packId"/> is null.
+    /// </exception>
     /// <exception cref="ArgumentException">
-    /// An external identifier is invalid, a list contains a null entry, or entries within the same
-    /// list disagree on whether an identifier is required.
+    /// An external identifier is empty, whitespace only or has surrounding whitespace, a list
+    /// contains a null entry, or entries within the same list disagree on whether an identifier
+    /// is required.
     /// </exception>
     public PresentationDescriptor(ContributionId identity, string activityId, string packId,
         IEnumerable<PresentationRequirement>? roles = null,
