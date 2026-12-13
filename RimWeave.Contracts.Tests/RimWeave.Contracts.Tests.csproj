@@ -20,6 +20,7 @@
     <Compile Include="../RimWeave/Contributions/*.cs" Link="Production/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Knowledge/*.cs" Link="Production/Knowledge/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Identity/*.cs" Link="Production/Identity/%(Filename)%(Extension)" />
+    <Compile Include="../RimWeave/History/*.cs" Link="Production/History/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Locks/*.cs" Link="Production/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Observations/*.cs" Link="Production/Observations/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Occurrences/*.cs" Link="Production/Occurrences/%(Filename)%(Extension)" />
@@ -32,6 +33,7 @@
     <Compile Include="../RimWeave.Tests/Contributions/*.cs" Link="Tests/Contributions/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Knowledge/*.cs" Link="Tests/Knowledge/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Identity/*.cs" Link="Tests/Identity/%(Filename)%(Extension)" />
+    <Compile Include="../RimWeave.Tests/History/*.cs" Link="Tests/History/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Locks/*.cs" Link="Tests/Locks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Observations/*.cs" Link="Tests/Observations/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Occurrences/*.cs" Link="Tests/Occurrences/%(Filename)%(Extension)" />
