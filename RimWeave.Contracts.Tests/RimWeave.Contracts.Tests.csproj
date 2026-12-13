@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Test the original sources without distributing a second framework assembly. -->
+    <Compile Include="../RimWeave/Materials/*.cs" Link="Production/Materials/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/ApparelViews/*.cs" Link="Production/ApparelViews/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/ApparelPresentation/*.cs" Link="Production/ApparelPresentation/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Contributions/*.cs" Link="Production/Contributions/%(Filename)%(Extension)" />
@@ -29,6 +30,7 @@
     <Compile Include="../RimWeave/PresentationFallbacks/*.cs" Link="Production/PresentationFallbacks/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Properties/*.cs" Link="Production/Properties/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave/Logging/LogMessageFormatter.cs" Link="Production/LogMessageFormatter.cs" />
+    <Compile Include="../RimWeave.Tests/Materials/*.cs" Link="Tests/Materials/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/ApparelViews/*.cs" Link="Tests/ApparelViews/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/ApparelPresentation/*.cs" Link="Tests/ApparelPresentation/%(Filename)%(Extension)" />
     <Compile Include="../RimWeave.Tests/Contributions/*.cs" Link="Tests/Contributions/%(Filename)%(Extension)" />
