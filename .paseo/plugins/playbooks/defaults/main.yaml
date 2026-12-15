@@ -1,21 +1,21 @@
+# Chaque rôle définit son propre tier pour ne pas transmettre le niveau de raisonnement de Codex à Neon.
 tiers:
   orchestrator:
-    - { provider: codex, model: gpt-6.2-sol, mode: full-access }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
     - { provider: antigravity, model: gemini-pro-orchestrator-neon, mode: full-access }
+  orchestrator_neon:
+    - { provider: antigravity, model: gemini-pro-orchestrator-neon, mode: full-access }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
   worker:
-    - { provider: codex, model: gpt-6.2-sol, mode: full-access, thinking: xhigh }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
     - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: medium }
   reviewer:
     - { provider: antigravity, model: gemini-4-carbon, mode: plan, thinking: medium }
-    - { provider: codex, model: gpt-6.2-sol, mode: plan }
+    - { provider: codex, model: gpt-6.3-astra, mode: read-only, thinking: xhigh }
 
 providers:
-  usage: { check: false }
+  usage: { check: true, threshold: 100 }
   exhausted_for: 1h
-  fallback: [codex/gpt-6.2-sol]
-
-agent:
-  tier: worker
 
 manager:
   tier: orchestrator
