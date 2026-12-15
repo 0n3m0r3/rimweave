@@ -1,7 +1,4 @@
 title: Documentation
 readonly: false
 agent:
-  provider: codex
-  model: gpt-6.2-sol
-  mode: full-access
-  thinking: high
+  tier: worker
