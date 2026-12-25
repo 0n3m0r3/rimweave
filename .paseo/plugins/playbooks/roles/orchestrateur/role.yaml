@@ -1,4 +1,4 @@
-title: Orchestrator (Neon)
+title: Orchestrator (Standard)
 readonly: false
 agent:
-  tier: orchestrator_neon
+  tier: ops_high

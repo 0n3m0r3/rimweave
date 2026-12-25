@@ -1,22 +1,56 @@
-# Chaque rôle définit son propre tier pour ne pas transmettre le niveau de raisonnement de Codex à Neon.
+# Hiérarchie des abonnements :
+# 1. antigravity (Gemini Ultra) -> 2. antigravity-pro (Gemini Pro) -> 3. codex (ChatGPT Plus)
 tiers:
   orchestrator:
-    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
+    - { provider: antigravity, model: gemini-pro-orchestrator, mode: full-access }
     - { provider: antigravity, model: gemini-pro-orchestrator-neon, mode: full-access }
+    - { provider: antigravity-pro, model: gemini-pro-orchestrator, mode: accept-edits }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: medium }
   orchestrator_neon:
     - { provider: antigravity, model: gemini-pro-orchestrator-neon, mode: full-access }
-    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
+    - { provider: antigravity, model: gemini-pro-orchestrator, mode: full-access }
+    - { provider: antigravity-pro, model: gemini-pro-orchestrator-neon, mode: accept-edits }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: medium }
   worker:
+    - { provider: antigravity, model: gemini-4-neon, mode: full-access, thinking: xhigh }
+    - { provider: antigravity, model: gemini-4-hydrogen, mode: full-access, thinking: xhigh }
+    - { provider: antigravity-pro, model: gemini-4-neon-xhigh, mode: accept-edits, thinking: xhigh }
     - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: xhigh }
-    - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: medium }
   reviewer:
-    - { provider: antigravity, model: gemini-4-carbon, mode: plan, thinking: medium }
-    - { provider: codex, model: gpt-6.3-astra, mode: read-only, thinking: xhigh }
+    - { provider: antigravity, model: gemini-4-hydrogen, mode: plan, thinking: xhigh }
+    - { provider: antigravity, model: gemini-4-carbon, mode: plan, thinking: high }
+    - { provider: antigravity-pro, model: gemini-4-hydrogen-xhigh, mode: plan, thinking: xhigh }
+    - { provider: codex, model: gpt-6.3-astra, mode: auto, thinking: high }
+  reviewer_docs:
+    - { provider: antigravity, model: gemini-4-carbon, mode: plan, thinking: high }
+    - { provider: antigravity, model: gemini-4-hydrogen, mode: plan, thinking: high }
+    - { provider: antigravity-pro, model: gemini-4-carbon-high, mode: plan, thinking: high }
+    - { provider: codex, model: gpt-6.3-astra, mode: auto, thinking: medium }
+  ops_high:
+    - { provider: antigravity, model: gemini-4-neon, mode: full-access, thinking: high }
+    - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: high }
+    - { provider: antigravity-pro, model: gemini-4-neon-high, mode: accept-edits, thinking: high }
+    - { provider: codex, model: gpt-6.3-astra, mode: full-access, thinking: high }
+  ops_medium:
+    - { provider: antigravity, model: gemini-4-neon, mode: full-access, thinking: medium }
+    - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: medium }
+    - { provider: antigravity-pro, model: gemini-4-neon-medium, mode: accept-edits, thinking: medium }
+    - { provider: codex, model: gpt-6.2-sol, mode: full-access, thinking: medium }
+  tester_pc:
+    - { provider: antigravity, model: gemini-4-neon, mode: full-access, thinking: medium }
+    - { provider: antigravity, model: gemini-4-carbon, mode: full-access, thinking: medium }
+    - { provider: antigravity-pro, model: gemini-4-neon-medium, mode: accept-edits, thinking: medium }
+    - { provider: codex, model: gpt-6.2-sol, mode: full-access, thinking: medium }
 
 providers:
-  usage: { check: true, threshold: 100 }
   exhausted_for: 1h
+  on_exhausted: wait
+  usage: { check: true, threshold: 100 }
 
 manager:
   tier: orchestrator
   compact: { above_tokens: 150000 }
+
+manager_recovery:
+  retry: true
+  fallback: { provider: codex, model: gpt-6.3-astra }

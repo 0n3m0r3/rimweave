@@ -1,4 +1,4 @@
 title: Documentation
 readonly: false
 agent:
-  tier: worker
+  tier: ops_high

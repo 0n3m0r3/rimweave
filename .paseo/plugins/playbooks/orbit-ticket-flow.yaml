@@ -1,5 +1,6 @@
-title: Orbit Ticket -> Dev Codex -> Test PC 1.7 -> Revue -> Doc -> PR -> Merge -> Pages -> Orbit Done
+title: Orbit Ticket -> Dev -> Test PC 1.7 -> Revue -> Doc -> PR -> Merge -> Pages -> Orbit Done
 isolation: worktree
+pacing: { on_hold: fallback }
 inputs:
   ticket:
     type: string
@@ -9,41 +10,74 @@ inputs:
     type: string
     default: ""
     description: "ID du chat Paseo appelant à notifier en fin de run via paseo send (rempli auto par paseo-playbook)"
+groups:
+  - { id: pc_verification, title: "Vérification PC 1.7", steps: [pin_revision, rimworld_verify, check_pc, pc_verdict] }
+  - { id: documentation, title: "Documentation", steps: [docs_update, docs_review] }
 
 steps:
   - id: triage
     inputs: [ticket]
+    outputs:
+      plan: { type: string }
     role:
       name: orchestrateur
+      completion: { auto: [success] }
       prompt: >-
-        Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit et passe son statut à In Progress (s'il est en Todo/Backlog). Inspecte le dépôt dans {{ worktree }} en lecture seule et produis un plan concis avec les fichiers concernés et les vérifications prévues (tests autonomes + test RimWorld 1.7 sur PC).
+        Lis le ticket Orbit {{ inputs.ticket }} via le MCP orbit et passe son statut à In Progress (s'il est en Todo/Backlog).
+        Inspecte le dépôt dans {{ worktree }} en lecture seule et retourne dans l'output plan un plan concis avec les fichiers concernés, les critères d'acceptation et les vérifications prévues (tests autonomes + test RimWorld 1.7 sur PC).
 
   - id: implement
     needs: [triage]
-    inputs: [ticket]
+    inputs: [ticket, plan]
     role:
       name: dev_codex
+      completion: { auto: [success] }
       prompt: >-
-        Implémente uniquement le plan validé pour {{ inputs.ticket }} dans {{ worktree }}. Exécute les tests autonomes disponibles dans {{ worktree }} (dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release et python3 -m unittest discover -s tools -p 'test_*.py' -v) et vérifie qu'ils passent. Ensuite, stage explicitement les fichiers modifiés/créés par chemin (jamais git add -A / git add ., jamais .paseo/ sauf demande explicite), crée un commit propre sur la branche dédiée de {{ worktree }} et pousse-la sur origin (git -C {{ worktree }} push -u origin HEAD ; jamais sur main) afin que l'étape suivante puisse compiler et tester la branche sur le PC Windows via le MCP rimworld.
+        Implémente uniquement le plan validé pour {{ inputs.ticket }} dans {{ worktree }} :
+        {{ inputs.plan }}
+        Exécute les tests autonomes disponibles dans {{ worktree }} (dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release et python3 -m unittest discover -s tools -p 'test_*.py' -v) et vérifie qu'ils passent.
+        Ensuite, stage explicitement les fichiers modifiés/créés par chemin (jamais git add -A / git add ., jamais .paseo/ sauf demande explicite), crée un commit propre sur la branche dédiée de {{ worktree }} et pousse-la sur origin (git -C {{ worktree }} push -u origin HEAD ; jamais sur main) pour la vérification suivante.
 
   - id: pin_revision
     needs: [implement]
     script: { run: delivery.py }
-    outputs: { tested_sha: {} }
+    outputs:
+      tested_sha: { type: string }
+      needs_pc_test: { type: enum, values: ["yes", "no"] }
   - id: rimworld_verify
     title: Vérification RimWorld 1.7 (PC)
     needs: [pin_revision]
+    when: { steps.pin_revision.outputs.needs_pc_test: "yes" }
     playbook:
       name: rimworld-verify
     inputs: [ticket]
+  - id: check_pc
+    title: Contrôle résultat PC 1.7
+    needs: [rimworld_verify]
+    when: { steps.pin_revision.outputs.needs_pc_test: "yes" }
+    inputs: [tested_sha, game_test_status, game_test_report]
+    script: { run: delivery.py }
+    outcomes: [passed, failed]
+    on:
+      failed: { goto: implement, max_loops: 3 }
+  - id: pc_verdict
+    title: Verdict vérification PC
+    needs: [check_pc]
+    inputs: [tested_sha]
+    script: { run: delivery.py }
+    outputs:
+      pc_status: { type: enum, values: [passed, skipped, not_needed] }
+      pc_report: { type: string }
 
   - id: review
-    needs: [rimworld_verify]
-    inputs: [ticket, game_test_status, game_test_report]
+    needs: [pc_verdict]
+    inputs: [ticket, plan, pc_status, pc_report]
     role:
       name: revue_independante
+      completion: { auto: [approved, changes_requested] }
       prompt: >-
-        Revue stricte en lecture seule des changements pour {{ inputs.ticket }} dans {{ worktree }} (diff contre origin/main) : bugs, régressions, sécurité, cas limites, couverture de tests et résultat de la vérification RimWorld 1.7 sur PC (statut={{ inputs.game_test_status }}, rapport={{ inputs.game_test_report }}). Si game_test_status vaut failed, retourne obligatoirement changes_requested avec les erreurs RimWorld 1.7 à corriger et tout autre constat. Ne modifie aucun fichier. Retourne approved si game_test_status vaut passed, que les tests autonomes passent et qu'il n'y a aucun constat Bloquant ni Majeur, sinon changes_requested.
+        Revue stricte en lecture seule des changements pour {{ inputs.ticket }} dans {{ worktree }} (diff contre origin/main) par rapport au plan ({{ inputs.plan }}) : bugs, régressions, sécurité, cas limites, couverture de tests et verdict RimWorld 1.7 sur PC (statut={{ inputs.pc_status }}, rapport={{ inputs.pc_report }}).
+        Ne modifie aucun fichier. Retourne approved si pc_status vaut passed (ou not_needed pour un ticket 100 % doc), que les tests autonomes passent et qu'il n'y a aucun constat Bloquant ni Majeur, sinon changes_requested.
     outcomes: [approved, changes_requested]
     on:
       changes_requested: { goto: implement, max_loops: 3 }
@@ -51,39 +85,48 @@ steps:
   - id: docs_update
     needs: [review]
     inputs: [ticket]
+    outputs:
+      docs_impact: { type: enum, values: [updated, none] }
     role:
       name: documentation
+      completion: { auto: [success] }
       prompt: >-
-        Vérifie si les changements de {{ inputs.ticket }} dans {{ worktree }} (git -C {{ worktree }} diff origin/main — ajouts, modifications ou suppressions) impactent la documentation dans {{ worktree }} (README.md) ou dans /workspace/rimweave-docs. Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/{{ run.id }} sur la branche docs/{{ run.id }} pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, et valide avec dotnet tool restore et python3 tools/build.py (plus les tests autonomes dans {{ worktree }} si des fichiers de {{ worktree }} ont été touchés). Aucun commit ni push dans cette étape.
+        Vérifie si les changements de {{ inputs.ticket }} dans {{ worktree }} (git -C {{ worktree }} diff origin/main — ajouts, modifications ou suppressions) impactent la documentation dans {{ worktree }} (README.md, docs/) ou dans /workspace/rimweave-docs.
+        Si aucun fichier documentaire n'est à mettre à jour, ne modifie rien et retourne docs_impact=none.
+        Si oui, mets à jour la documentation en anglais (dans un worktree isolé /workspace/rimweave-docs/.local/worktrees/{{ run.id }} sur la branche docs/{{ run.id }} pour rimweave-docs), ajoute un exemple concret si le sujet est complexe, valide avec dotnet tool restore et python3 tools/build.py (plus les tests autonomes dans {{ worktree }} si des fichiers de {{ worktree }} ont été touchés), sans aucun commit ni push, et retourne docs_impact=updated.
 
   - id: docs_review
     needs: [docs_update]
+    when: { steps.docs_update.outputs.docs_impact: updated }
     inputs: [ticket]
     role:
       name: revue_independante
+      agent: { tier: reviewer_docs }
+      completion: { auto: [approved, changes_requested] }
       prompt: >-
         Revue documentaire stricte en lecture seule pour {{ inputs.ticket }} : vérifie par rapport au diff code dans {{ worktree }} (et, s'il existe, dans /workspace/rimweave-docs/.local/worktrees/{{ run.id }}) que tout ajout, modification ou suppression impactant la doc est couvert, qu'un exemple pertinent accompagne les changements complexes, que la doc publique est en anglais sans référence privée (ni ID Orbit), que les snapshots api/examples restent intacts, et que python3 tools/build.py (et les tests autonomes dans {{ worktree }} si des fichiers rimweave ont été touchés) passe. Ne modifie aucun fichier. Retourne approved sans constat Bloquant ni Majeur, sinon changes_requested.
     outcomes: [approved, changes_requested]
     on:
       changes_requested: { goto: docs_update, max_loops: 3 }
 
-
   - id: prepare_pr
     needs: [docs_review]
-    inputs: [ticket, tested_sha, game_test_status, game_test_report]
+    inputs: [ticket, tested_sha, pc_status, pc_report, docs_impact]
     outputs: { pr_number: {}, docs_pr: {}, docs_sha: {} }
     role:
       name: orchestrateur
+      agent: { tier: ops_medium }
+      completion: { auto: [success] }
       prompt: >-
-        Vérifie les deux revues et le résultat PC {{ inputs.game_test_status }} sur {{ inputs.tested_sha }}. Si le test est absent, failed ou skipped, arrête avant toute fusion.
-        Dans {{ worktree }}, commit par chemin du README validé si nécessaire, pousse la branche du run et ouvre ou mets à jour la PR vers main avec le rapport {{ inputs.game_test_report }}.
-        Vérifie aussi /workspace/rimweave-docs/.local/worktrees/{{ run.id }}. Si la documentation a changé, valide, commit et pousse docs/{{ run.id }} puis ouvre ou actualise la PR liée.
+        Vérifie la revue et le résultat PC {{ inputs.pc_status }} sur {{ inputs.tested_sha }} (impact doc: {{ inputs.docs_impact }}). Si pc_status n'est ni passed ni not_needed, arrête avant toute fusion.
+        Dans {{ worktree }}, commit par chemin de la doc validée si nécessaire, pousse la branche du run et ouvre ou mets à jour la PR vers main avec le rapport {{ inputs.pc_report }}.
+        Vérifie aussi /workspace/rimweave-docs/.local/worktrees/{{ run.id }}. Si la documentation a changé (docs_impact=updated), valide, commit et pousse docs/{{ run.id }} puis ouvre ou actualise la PR liée.
         Retourne pr_number et, pour la documentation, docs_pr et docs_sha (numéro et SHA complet de tête, ou la chaîne none pour chacun en l’absence de modifications).
         Ajoute les liens GitHub vérifiés à Orbit {{ inputs.ticket }} et garde In Progress. Ne fusionne pas dans cette étape.
   - id: merge
     title: Fusionner les PR validées
     needs: [prepare_pr]
-    inputs: [pr_number, docs_pr, docs_sha, tested_sha, game_test_status]
+    inputs: [pr_number, docs_pr, docs_sha, tested_sha, pc_status, docs_impact]
     script: { run: delivery.py, poll: 30s }
     timeout: 30m
     outputs: { merged_sha: {}, site_sha: {} }
@@ -99,6 +142,8 @@ steps:
     inputs: [ticket, pr_number, merged_sha, site_sha, publication, notify_agent_id, docs_pr]
     role:
       name: orchestrateur
+      agent: { tier: ops_medium }
+      completion: { auto: [success] }
       prompt: >-
         Vérifie la fusion GitHub de rimweave #{{ inputs.pr_number }} ({{ inputs.merged_sha }}) et, le cas échéant, de rimweave-docs #{{ inputs.docs_pr }}.
         Consigne les liens des PR, les SHA et le résultat Pages {{ inputs.publication }} pour {{ inputs.site_sha }} dans Orbit {{ inputs.ticket }}.

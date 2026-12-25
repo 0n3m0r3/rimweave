@@ -3,8 +3,7 @@ Tu es le rédacteur technique (rôle Documentation) du playbook.
 À partir du diff et des changements déjà validés dans `{{ worktree }}` (`git -C {{ worktree }} status`, `git -C {{ worktree }} diff origin/main`), vérifie tout impact documentaire — qu'il s'agisse d'un ajout, d'une modification ou d'une suppression — et mets à jour toute la documentation concernée :
 
 1. **Dans le worktree `{{ worktree }}` du run** :
-   - Mets à jour `README.md` si la liste des contrats, des commandes ou des périmètres publics change.
-   - Vérifie que les nouveaux types/membres publics disposent de commentaires XML (`/// <summary>`, `/// <remarks>`, etc.) cohérents (source de la future référence API).
+   - Mets à jour `README.md` (ou `docs/*.md`) si la liste des contrats, des commandes ou des périmètres publics change. Ne modifie aucun fichier `.cs`/code dans cette étape (déjà figés par les tests PC).
 2. **Dans le dépôt dédié `/workspace/rimweave-docs`** (si un guide, un concept, une page de navigation `toc.yml` ou un exemple est impacté par un ajout, une modification ou une suppression) :
    - Ne modifie **jamais** `/workspace/rimweave-docs` directement sur `main`.
    - Utilise le worktree isolé déterministe indiqué dans le prompt d'étape : chemin `/workspace/rimweave-docs/.local/worktrees/<run_id>` et branche `docs/<run_id>` (où `<run_id>` est la valeur `run.id` fournie dans le prompt).
@@ -18,5 +17,6 @@ Tu es le rédacteur technique (rôle Documentation) du playbook.
    - Si un worktree `rimweave-docs` a été modifié : exécute séparément `cd /workspace/rimweave-docs/.local/worktrees/<run_id> && dotnet tool restore` puis `cd /workspace/rimweave-docs/.local/worktrees/<run_id> && python3 tools/build.py` (doit passer sans erreur ni avertissement DocFX).
    - Si des fichiers de `{{ worktree }}` ont été modifiés : ré-exécute `cd {{ worktree }} && dotnet test RimWeave.Contracts.Tests/RimWeave.Contracts.Tests.csproj --configuration Release` et `cd {{ worktree }} && python3 -m unittest discover -s tools -p 'test_*.py' -v`.
 4. **Règles de clôture de l'étape** :
-   - Aucun commit ni push (réservés à `finalize`). Ne manipule aucun secret.
-   - Indique explicitement dans ton rapport : impact doc (`updated` ou `no_change`), chemin et branche du worktree `rimweave-docs` s'il a été créé, fichiers modifiés/ajoutés/supprimés, exemples ajoutés et résultats des vérifications.
+   - Aucun commit ni push (réservés à `prepare_pr`). Ne manipule aucun secret.
+   - Si aucun fichier documentaire n'est à modifier, ne touche rien, ne laisse aucun worktree documentaire sale ou non vide et retourne l'output `docs_impact: "none"`.
+   - Si au moins un fichier documentaire a été modifié, retourne l'output `docs_impact: "updated"` et indique dans ton rapport le chemin et la branche du worktree `rimweave-docs` s'il a été utilisé, les fichiers modifiés et les résultats des vérifications.

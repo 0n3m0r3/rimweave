@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paseo checks the reviewed heads, merges each PR once and tracks Pages by revision."""
+"""Paseo checks the reviewed heads, gates PC/doc steps, merges each PR once and tracks Pages by revision."""
 import json
 import os
 import re
@@ -25,12 +25,18 @@ def wait(reason):
     sys.exit(75)  # Paseo polls again, within the step timeout.
 
 
-def value(key):
-    return os.environ["PLAYBOOK_INPUT_" + key.upper()].strip()
+def value(key, default=None):
+    env_key = "PLAYBOOK_INPUT_" + key.upper()
+    if env_key not in os.environ and default is not None:
+        return default
+    return os.environ[env_key].strip()
 
 
-def done(summary, **outputs):
-    print(json.dumps({"summary": summary, "outputs": outputs}))
+def done(summary, outcome=None, **outputs):
+    payload = {"summary": summary, "outputs": outputs}
+    if outcome:
+        payload["outcome"] = outcome
+    print(json.dumps(payload))
 
 
 def command(*args):
@@ -42,6 +48,60 @@ def command(*args):
 def api(repo, path, *args):
     result = command(GH, "api", f"repos/{OWNER}/{repo}/{path}", *args)
     return json.loads(result) if result else {}
+
+
+def is_doc_only_path(rel_path):
+    return rel_path == "README.md" or (rel_path.startswith("docs/") and rel_path.endswith(".md"))
+
+
+def pc_receipt_path(sha):
+    require(re.fullmatch(r"[0-9a-f]{40}", sha), "Invalid commit SHA")
+    return Path(command("git", "rev-parse", "--git-path", f"pc-verify-{sha}.json"))
+
+
+def write_pc_receipt(sha, status, report):
+    pc_receipt_path(sha).write_text(
+        json.dumps({"sha": sha, "status": status, "report": report}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def read_pc_receipt(sha):
+    path = pc_receipt_path(sha)
+    require(path.is_file(), f"Missing PC verification receipt for {sha}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    require(data.get("sha") == sha, "PC verification receipt SHA mismatch")
+    return data
+
+
+def pin_revision_step():
+    require(not command("git", "status", "--porcelain"), "Uncommitted files in worktree after implement")
+    head = command("git", "rev-parse", "HEAD")
+    changed = command("git", "diff", "--name-only", "origin/main...HEAD").splitlines()
+    if changed and all(is_doc_only_path(p) for p in changed):
+        report = "Changement exclusivement documentaire (" + ", ".join(changed) + ") — test PC 1.7 non requis."
+        write_pc_receipt(head, "not_needed", report)
+        done("Pin revision (doc-only, PC test skipped)", tested_sha=head, needs_pc_test="no")
+    else:
+        done("Pin PC test input", tested_sha=head, needs_pc_test="yes")
+
+
+def check_pc_step():
+    tested = value("tested_sha")
+    status = value("game_test_status")
+    report = value("game_test_report")
+    if status == "failed":
+        done(f"Échec vérification RimWorld 1.7 (PC) sur {tested} :\n{report}", outcome="failed")
+        return
+    require(status in ("passed", "skipped"), f"Unexpected game_test_status: {status}")
+    write_pc_receipt(tested, status, report)
+    done(f"PC verification {status} on {tested}", outcome="passed")
+
+
+def pc_verdict_step():
+    tested = value("tested_sha")
+    data = read_pc_receipt(tested)
+    done(f"PC verdict: {data['status']}", pc_status=data["status"], pc_report=data["report"])
 
 
 def preflight(repo, number, sha, branch):
@@ -88,12 +148,25 @@ def merge_step():
     primary = (PRIMARY, value("pr_number"), head, branch)
     docs = None
     if not SITE_ONLY:
-        require(value("game_test_status") == "passed", "PC validation missing or unsuccessful")
         tested = value("tested_sha")
         require(re.fullmatch("[0-9a-f]{40}", tested), "Missing tested commit")
+        pc_status = value("pc_status", value("game_test_status", ""))
+        receipt = read_pc_receipt(tested)
+        require(receipt["status"] == pc_status, "PC status does not match verified receipt")
+        if pc_status == "not_needed":
+            all_changes = command("git", "diff", "--name-only", "origin/main...HEAD").splitlines()
+            require(all_changes and all(is_doc_only_path(p) for p in all_changes),
+                    "Non-documentation changes require RimWorld 1.7 PC validation")
+        else:
+            require(pc_status == "passed", "PC validation missing or unsuccessful")
         command("git", "merge-base", "--is-ancestor", tested, head)
-        changes = command("git", "diff", "--name-only", tested, head).splitlines()
-        require(all(p == "README.md" for p in changes), "Retest changes made after PC validation")
+        post_test_changes = command("git", "diff", "--name-only", tested, head).splitlines()
+        require(all(is_doc_only_path(p) for p in post_test_changes),
+                "Retest required: non-documentation changes made after PC validation")
+        docs_impact = value("docs_impact", "")
+        if docs_impact == "none":
+            require(not post_test_changes and value("docs_pr") == "none" and value("docs_sha") == "none",
+                    "Documentation changes exist despite docs_update reporting docs_impact=none")
         run_id = os.environ["PLAYBOOK_RUN_ID"]
         doc_tree = Path("/workspace") / DOCS / ".local" / "worktrees" / run_id
         if doc_tree.is_dir():
@@ -161,13 +234,17 @@ def publish_step():
 def main():
     step = os.environ["PLAYBOOK_STEP_ID"]
     if step == "pin_revision":
-        done("Pin PC test input", tested_sha=command("git", "rev-parse", "HEAD"))
+        pin_revision_step()
+    elif step == "check_pc":
+        check_pc_step()
+    elif step == "pc_verdict":
+        pc_verdict_step()
     elif step == "merge":
         merge_step()
     elif step == "publish":
         publish_step()
     else:
-        raise ValueError("Unknown delivery step")
+        raise ValueError(f"Unknown delivery step: {step}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
 title: Testeur RimWorld 1.7 (PC)
 readonly: true
 agent:
-  tier: worker
+  tier: tester_pc

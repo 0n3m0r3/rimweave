@@ -29,6 +29,7 @@ steps:
         type: string
     role:
       name: testeur_rimworld
+      completion: { auto: [passed, failed] }
       prompt: >-
         Vérifie l'implémentation de {{ inputs.ticket }} présente dans {{ worktree }} sur le PC Windows via le MCP rimworld : vérifie que la branche courante de {{ worktree }} est bien commitée et poussée, puis exécute rimworld_build et rimworld_test (suite all) en Release puis Debug, rimworld_deploy, rimworld_launch (headless: true, mods: ["rimweave.framework"]), rimworld_read_log et enfin rimworld_stop. Si le PC ou le tunnel est injoignable, retourne pc_offline. En cas d'erreur de compilation, de test ou de log en jeu, retourne failed avec game_test_status="failed" et le détail dans game_test_report. Si tout passe, retourne passed avec game_test_status="passed" et le résumé factuel dans game_test_report.
     outcomes: [passed, failed, pc_offline, aborted]
